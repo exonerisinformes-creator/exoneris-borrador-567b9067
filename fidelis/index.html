@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1B2A4A">
   <meta name="color-scheme" content="light">
   <meta name="description" content="Fidelis – Club de Inversores. Analizador orientativo de ofertas de crédito: hito procesal, descuento, derecho de cobro, escenarios, TIR y valoración para dación en pago.">
-  <title>Fidelis – Analizador de ofertas de crédito</title>
+  <title>Fidelis – Centro de operaciones (versión de pruebas)</title>
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
@@ -22,9 +22,10 @@
     </div>
     <div class="titleband">
       <div class="wrap">
+        <p class="pruebas">Versión de pruebas</p>
         <p class="kicker">Fidelis · Club de inversores</p>
-        <h1>Analizador de ofertas de crédito</h1>
-        <p class="lede">Pegue la cinta o la ficha del fondo: el panel detecta la fase, calcula el derecho de cobro, el descuento por hito, la oferta, la rentabilidad por escenario y la valoración para dación en pago.</p>
+        <h1>Centro de operaciones</h1>
+        <p class="lede">Primer bloque del módulo NPL: cartera de ejemplo, semáforo, precio recomendado y máximo, seis escenarios y las diez preguntas. La versión anterior sigue en fidelis-v1.</p>
       </div>
     </div>
   </header>
@@ -39,6 +40,11 @@
   </footer>
   <noscript><p class="wrap">Active JavaScript para usar el analizador. No hace falta conexión una vez cargada la página.</p></noscript>
   <script src="engine.js"></script>
-  <script src="app.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="js/npl.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/ui.js"></script>
 </body>
 </html>
