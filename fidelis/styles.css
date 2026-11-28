@@ -404,6 +404,8 @@ a.btn.primary, label.btn { background: var(--navy); color: #f7f3ea; }
 .navline { margin: 0 0 8px; }
 .sort { border: 0; background: transparent; padding: 0; min-height: 0; font-size: 0.82rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
 .chart { width: 100%; max-width: 420px; height: auto; display: block; margin: 8px 0 16px; }
+details.risk { border-bottom: 1px solid var(--line); padding: 8px 0; }
+details.risk summary { cursor: pointer; font-weight: 600; }
 .status-verde { background: var(--success-bg); color: var(--success); }
 .status-amarillo { background: var(--warning-bg); color: var(--warning); }
 .status-rojo { background: var(--danger-bg); color: var(--danger); }

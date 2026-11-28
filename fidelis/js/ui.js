@@ -101,7 +101,7 @@
       vb = vb == null ? -Infinity : vb;
       return (va - vb) * state.sortDir;
     });
-    var html = '<p class="navline"><a href="#/">Panel</a></p>';
+    var html = '<p class="navline"><a href="#/">Panel</a> · <a href="#/npl/parametros">Gastos, honorarios y plazos</a></p>';
     html += '<section class="card"><h2>Cartera NPL</h2>';
     if (state.assets.some(function (a) { return a.ejemplo; })) html += '<p class="banner banner-warning">DATOS DE EJEMPLO (ficticios). No son operaciones reales.</p>';
     html += '<p id="save-msg">' + esc(state.msg) + "</p>";
@@ -140,7 +140,7 @@
   function viewFicha(r) {
     if (!r) return '<section class="card"><p>No está esa operación.</p><a href="#/npl">Volver</a></section>';
     var v = r.asset.vals || {};
-    var html = '<p class="navline"><a href="#/">Panel</a> · <a href="#/npl">Cartera</a></p>';
+    var html = '<p class="navline"><a href="#/">Panel</a> · <a href="#/npl">Cartera</a> · <a href="#/npl/parametros">Gastos y plazos</a></p>';
     html += '<section class="card"><h2>' + esc(v.id || r.uid) + "</h2>";
     if (r.ejemplo) html += '<p class="banner banner-warning">DATOS DE EJEMPLO (ficticios)</p>';
     html += '<p><span class="status status-' + esc(r.semaforo.color) + '">' + esc(r.semaforo.titulo) + "</span></p>";
@@ -176,12 +176,140 @@
       }
       html += "</article>";
     });
+    html += bloquePosesion(r);
+    html += bloqueRiesgos(r);
+    html += bloqueSimulacion(r);
     html += "<h3>Diez preguntas</h3>";
     r.preguntas.forEach(function (p) {
       html += "<article class=\"block\"><h3>" + p.n + ". " + esc(p.pregunta) + "</h3><p>" + esc(p.respuesta) + "</p></article>";
     });
     html += '<div class="btn-row"><button type="button" id="btn-pdf-ficha">PDF de la ficha</button></div>';
     html += "</section>";
+    return html;
+  }
+
+  var CAMPOS = {
+    costes: [
+      ["abogado", "Abogado (€)"], ["procurador", "Procurador (€)"], ["notaria", "Notaría (€)"], ["registro", "Registro (€)"],
+      ["impuestosPct", "ITP/AJD de la adquisición (%)"], ["ibiMes", "IBI (€/mes)"], ["comunidadMes", "Comunidad (€/mes)"],
+      ["derramas", "Derramas (€)"], ["negociacion", "Negociación posesoria (€)"], ["posesion", "Recuperación de posesión (€)"],
+      ["reforma", "Reforma (€)"], ["suministrosMes", "Suministros (€/mes)"], ["segurosMes", "Seguros (€/mes)"],
+      ["mantenimientoMes", "Mantenimiento (€/mes)"], ["financiacionPct", "Financiación (% anual sobre el precio de la deuda)"],
+      ["comercializacionPct", "Comercialización (% de la venta)"], ["imprevistosPct", "Imprevistos (% de los gastos)"],
+      ["cesionGastos", "Gastos de la cesión de remate (€)"]
+    ],
+    honorarios: [
+      ["fordiaFijo", "Fordia Capital, fijo (€)"], ["exonerisFijo", "Exoneris Consulting, fijo (€)"],
+      ["fordiaPctDeuda", "Fordia Capital (% del precio de la deuda)"], ["exonerisPctDeuda", "Exoneris Consulting (% del precio de la deuda)"],
+      ["fordiaPctVenta", "Fordia Capital (% de la venta)"], ["exonerisPctVenta", "Exoneris Consulting (% de la venta)"],
+      ["impuestoSociedadesPct", "Impuesto sobre el beneficio (%)"]
+    ],
+    plazos: [
+      ["demanda", "Demanda presentada"], ["admitida", "Demanda admitida"], ["requerimiento", "Requerimiento"],
+      ["oposicion", "Oposición"], ["resolucion", "Resolución de la oposición"], ["certificacion", "Certificación de cargas"],
+      ["solicitud", "Solicitud de subasta"], ["acordada", "Subasta acordada"], ["publicada", "Subasta publicada"],
+      ["finalizada", "Subasta finalizada"], ["decreto", "Decreto de adjudicación"], ["cesion", "Cesión de remate"],
+      ["posesion", "Entrega de posesión"], ["acuerdo", "Acuerdo con el deudor"], ["dacion", "Dación"],
+      ["cobro", "Cobro tras la subasta"], ["venta", "Venta del inmueble"], ["reforma", "Reforma"], ["cesionMeses", "Formalizar la cesión"]
+    ],
+    estres: [
+      ["mesesRetraso", "Retraso procesal añadido (meses)"],
+      ["gastosExtraPct", "Incremento de gastos (%)"]
+    ],
+    objetivos: [
+      ["capitalDisponible", "Capital disponible (€)"], ["beneficioMin", "Beneficio mínimo (€)"],
+      ["roiMin", "Rentabilidad neta mínima (%)"], ["tirMin", "Rentabilidad anualizada mínima (%)"],
+      ["plazoMax", "Plazo máximo (meses)"]
+    ]
+  };
+
+  function camposGrupo(grupo, nota) {
+    var html = '<section class="card" id="grupo-' + grupo + '"><h2>' + esc({
+      costes: "Gastos de la operación",
+      honorarios: "Honorarios Fordia y Exoneris",
+      plazos: "Plazos estimados",
+      estres: "Retraso e incremento de gastos",
+      objetivos: "Objetivos del inversor"
+    }[grupo]) + "</h2><p class=\"note\">" + esc(nota) + "</p><div class=\"grid-2\">";
+    CAMPOS[grupo].forEach(function (par) {
+      var val = state.globals[grupo][par[0]] || "";
+      html += '<label class="field"><span>' + esc(par[1]) + '</span><input id="g-' + grupo + "-" + par[0] + '" data-g="' + grupo + '" data-k="' + par[0] + '" inputmode="decimal" value="' + esc(val) + '"></label>';
+    });
+    html += "</div></section>";
+    return html;
+  }
+
+  function viewParams() {
+    var html = '<p class="navline"><a href="#/">Panel</a> · <a href="#/npl">Cartera</a></p>';
+    html += '<p id="save-msg">' + esc(state.msg) + "</p>";
+    html += camposGrupo("costes", "Importes de ejemplo, editables. No son tarifas. Si el ITP/AJD se deja vacío, el impuesto de adquisición queda pendiente y la operación no puede quedar en verde.");
+    html += camposGrupo("honorarios", "Sin importe obligatorio. Vacío significa que no se aplica. El impuesto sobre el beneficio, si se informa, calcula el resultado después de impuestos.");
+    html += camposGrupo("plazos", "Estimación interna para la simulación. No son plazos legales del juzgado.");
+    html += camposGrupo("estres", "Se suma a la rebaja del precio de venta en la ficha. Cero significa que no hay retraso ni gastos extra.");
+    html += camposGrupo("objetivos", "El precio máximo es el más alto que aún cumple estos objetivos. Vacío en capital disponible significa que no hay tope de capital.");
+    html += '<section class="card"><button type="button" id="btn-reset-param">Restablecer parámetros de ejemplo</button></section>';
+    return html;
+  }
+
+  function bloquePosesion(r) {
+    var p = Object.assign({ situacion: "desconocida", comprobado: false, contacto: "", negociaciones: "", preacuerdos: "", vecinos: "", administrador: "", conservacion: "", fotosNota: "", valorVisita: "", observaciones: "" }, r.asset.posesion || {});
+    var html = '<h3 id="posesion">Situación posesoria</h3><p class="note">Lo escrito aquí no es una visita mientras no se marque como comprobado. En esta fase no se suben fotografías.</p><div class="grid-2">';
+    html += '<label class="field"><span>Situación</span><select id="pos-situacion" data-pos="situacion">';
+    N.POSESIONES.forEach(function (op) {
+      html += '<option value="' + esc(op.key) + '"' + (p.situacion === op.key ? " selected" : "") + ">" + esc(op.label) + "</option>";
+    });
+    html += '</select></label>';
+    html += '<label class="switch"><input id="pos-comprobado" type="checkbox" data-pos="comprobado"' + (p.comprobado ? " checked" : "") + '><span>Comprobado presencialmente o con documento</span></label>';
+    [["contacto", "Contacto con el propietario"], ["negociaciones", "Negociaciones"], ["preacuerdos", "Preacuerdos"], ["vecinos", "Información de vecinos"], ["administrador", "Administrador de fincas"], ["conservacion", "Estado de conservación"], ["fotosNota", "Nota sobre fotografías (sin archivo)"], ["valorVisita", "Valoración presencial (€)"], ["observaciones", "Observaciones del técnico"]].forEach(function (par) {
+      html += '<label class="field"><span>' + esc(par[1]) + '</span><input id="pos-' + par[0] + '" data-pos="' + par[0] + '" value="' + esc(p[par[0]] || "") + '"></label>';
+    });
+    html += '</div><label class="field"><span>¿Las cargas informadas subsisten tras la adjudicación?</span><select id="cargas-subsisten" data-cargas="1">';
+    [["pendiente", "Pendiente de verificar"], ["si", "Sí, hay que pagarlas"], ["no", "No subsisten"]].forEach(function (op) {
+      html += '<option value="' + op[0] + '"' + ((r.asset.cargasSubsisten || "pendiente") === op[0] ? " selected" : "") + ">" + esc(op[1]) + "</option>";
+    });
+    html += "</select></label>";
+    return html;
+  }
+
+  function bloqueRiesgos(r) {
+    var html = '<h3 id="riesgos">Riesgos jurídicos y procesales</h3><p class="note">Cada riesgo explica su efecto y el documento que haría falta para descartarlo. No se da ninguno por descartado si nadie lo ha marcado.</p>';
+    r.riesgos.forEach(function (riesgo) {
+      html += '<details class="risk"><summary>' + esc(riesgo.label) + "</summary>";
+      html += '<label class="field"><span>Estado</span><select data-riesgo="' + esc(riesgo.id) + '">';
+      [["no_consta", "Sin revisar"], ["descartado", "Descartado"], ["posible", "Posible"], ["acreditado", "Acreditado"]].forEach(function (op) {
+        html += '<option value="' + op[0] + '"' + (riesgo.estado === op[0] ? " selected" : "") + ">" + esc(op[1]) + "</option>";
+      });
+      html += "</select></label>";
+      html += "<p>" + esc(riesgo.explicacion) + "</p><p><strong>Impacto:</strong> " + esc(riesgo.impacto) + "</p><p><strong>Para descartarlo:</strong> " + esc(riesgo.documentos) + "</p></details>";
+    });
+    return html;
+  }
+
+  function bloqueSimulacion(r) {
+    var asset = r.asset;
+    var precio = r.recomendado != null ? r.recomendado : r.precioFondo;
+    var html = '<section id="simulacion"><h3>Simulación temporal y estrés</h3>';
+    html += "<p class=\"note\">Horizontes del escenario de referencia. Si el plazo es más corto que la salida estimada, todavía no hay ingreso. La rebaja del precio es sobre el valor conservador.</p>";
+    html += '<div class="grid-2">';
+    html += '<label class="field"><span>Retraso añadido (meses)</span><input id="g-estres-mesesRetraso" data-g="estres" data-k="mesesRetraso" inputmode="decimal" value="' + esc(state.globals.estres.mesesRetraso || "") + '"></label>';
+    html += '<label class="field"><span>Incremento de gastos (%)</span><input id="g-estres-gastosExtraPct" data-g="estres" data-k="gastosExtraPct" inputmode="decimal" value="' + esc(state.globals.estres.gastosExtraPct || "") + '"></label>';
+    html += "</div>";
+    if (precio == null) return html + "<p>Sin precio recomendado ni precio del fondo no se simula el beneficio.</p></section>";
+    var hs = N.horizontes(asset, state.globals, precio);
+    html += '<div class="table-scroll"><table><thead><tr><th>Horizonte</th><th class="num">Salida</th><th class="num">Capital</th><th class="num">Beneficio</th><th class="num">Anualizada</th></tr></thead><tbody>';
+    hs.forEach(function (h) {
+      var e = h.escenario;
+      html += "<tr><td>" + h.meses + " meses</td><td>" + (!e.disponible ? "No calculable" : e.salidaRealizada ? "Realizada" : "Aún no") + "</td><td class=\"num\">" + esc(euro(e.desembolso)) + "</td><td class=\"num\">" + esc(euro(e.antes)) + "</td><td class=\"num\">" + esc(pct(e.tir)) + "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    var est = N.estresVenta(asset, state.globals, precio);
+    html += "<p class=\"note\">Rebaja del valor de venta, aplicando el retraso y el incremento de gastos de arriba.</p>";
+    html += '<div class="table-scroll"><table><thead><tr><th>Precio de venta</th><th class="num">Ingreso</th><th class="num">Beneficio</th><th class="num">Meses</th></tr></thead><tbody>';
+    est.forEach(function (row) {
+      var etiqueta = row.factor === 1 ? "Sin rebaja" : "−" + Math.round((1 - row.factor) * 100) + " %";
+      html += "<tr><td>" + etiqueta + "</td><td class=\"num\">" + esc(euro(row.escenario.ingreso)) + "</td><td class=\"num\">" + esc(euro(row.escenario.antes)) + "</td><td class=\"num\">" + esc(row.escenario.meses == null ? "—" : String(row.escenario.meses)) + "</td></tr>";
+    });
+    html += "</tbody></table></div></section>";
     return html;
   }
 
@@ -213,10 +341,13 @@
   function render() {
     var root = document.getElementById("app");
     var html = "";
+    var y = window.scrollY;
     if (state.view === "panel") html = viewPanel();
     else if (state.view === "cartera") html = viewCartera();
+    else if (state.view === "params") html = viewParams();
     else html = viewFicha(byUid(state.uid));
     root.innerHTML = html;
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
     var color = document.getElementById("filtro-color");
     var prov = document.getElementById("filtro-prov");
     if (color) color.value = state.filtroColor;
@@ -225,7 +356,8 @@
 
   function route() {
     var h = location.hash || "#/";
-    if (h.indexOf("#/npl/") === 0) {
+    if (h === "#/npl/parametros") state.view = "params";
+    else if (h.indexOf("#/npl/") === 0) {
       state.view = "ficha";
       state.uid = decodeURIComponent(h.slice(6));
     } else if (h === "#/npl") state.view = "cartera";
@@ -263,6 +395,12 @@
     if (t.id === "btn-pdf-ficha") {
       var r = byUid(state.uid);
       if (r) download("ficha-" + (r.asset.vals.id || r.uid) + ".pdf", Io.pdfFicha(r), "application/pdf");
+    }
+    if (t.id === "btn-reset-param") {
+      state.globals = N.defaults();
+      persist();
+      state.msg = "Parámetros restaurados a los valores de ejemplo.";
+      render();
     }
     if (t.id === "btn-json") download("fidelis-npl.json", JSON.stringify(Io.instantanea(state.globals, state.assets), null, 2), "application/json");
     if (t.id === "btn-pegar") {
@@ -314,6 +452,33 @@
         render();
       };
       jr.readAsText(jf);
+    }
+    if (t.getAttribute("data-g")) {
+      var grupo = t.getAttribute("data-g");
+      var clave = t.getAttribute("data-k");
+      if (state.globals[grupo]) state.globals[grupo][clave] = t.value;
+      persist();
+      if (state.view === "ficha") render();
+      else {
+        var aviso = document.getElementById("save-msg");
+        if (aviso) aviso.textContent = state.msg;
+      }
+      return;
+    }
+    if (t.getAttribute("data-pos") || t.getAttribute("data-riesgo") || t.getAttribute("data-cargas")) {
+      var assetEdit = null;
+      for (var j = 0; j < state.assets.length; j++) if (state.assets[j].uid === state.uid) assetEdit = state.assets[j];
+      if (!assetEdit) return;
+      assetEdit.posesion = assetEdit.posesion || {};
+      if (t.getAttribute("data-pos")) {
+        var campo = t.getAttribute("data-pos");
+        assetEdit.posesion[campo] = t.type === "checkbox" ? t.checked : t.value;
+      }
+      if (t.getAttribute("data-riesgo")) assetEdit.riesgos[t.getAttribute("data-riesgo")] = t.value;
+      if (t.getAttribute("data-cargas")) assetEdit.cargasSubsisten = t.value;
+      persist();
+      render();
+      return;
     }
     if (t.id === "edit-precio" || t.id === "edit-norma") {
       var asset = null;
