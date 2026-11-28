@@ -130,6 +130,57 @@ var back = Io.leerInstantanea(JSON.parse(JSON.stringify(snap)));
 assert.strictEqual(back.assets.length, ej.length);
 assert.throws(function () { Io.leerInstantanea({ app: "otro" }); });
 
+var verdeAsset = ej.filter(function (x) { return x.uid === "ej-verde"; })[0];
+var gCaro = N.defaults();
+gCaro.costes.abogado = "20000";
+var conMasGasto = N.analyze(verdeAsset, gCaro);
+assert.ok(conMasGasto.escenarios.F.costes > a.escenarios.F.costes);
+assert.ok(conMasGasto.escenarios.F.desglose.some(function (x) { return x.concepto === "Abogado" && x.importe === 20000; }));
+close(conMasGasto.escenarios.F.costes, conMasGasto.escenarios.F.desglose.reduce(function (s, x) { return s + x.importe; }, 0));
+
+var gHon = N.defaults();
+gHon.honorarios.fordiaFijo = "4000";
+gHon.honorarios.exonerisFijo = "2500";
+var conHon = N.analyze(verdeAsset, gHon);
+assert.ok(conHon.escenarios.F.desglose.some(function (x) { return x.concepto.indexOf("Fordia") !== -1 && x.importe === 4000; }));
+assert.ok(conHon.escenarios.F.desglose.some(function (x) { return x.concepto.indexOf("Exoneris") !== -1 && x.importe === 2500; }));
+assert.ok(conHon.escenarios.F.costes > a.escenarios.F.costes);
+
+var gPlazo = N.defaults();
+gPlazo.plazos.publicada = "40";
+var largo = N.analyze(verdeAsset, gPlazo);
+assert.ok(largo.escenarios.F.meses > a.escenarios.F.meses);
+
+var grave = JSON.parse(JSON.stringify(verdeAsset));
+grave.uid = "grave";
+grave.vals.id = "GRAVE";
+grave.vals.refCat = "OTRA";
+grave.vals.direccion = "Otra calle";
+grave.riesgos.prescripcion = "acreditado";
+assert.strictEqual(N.analyze(grave, g).semaforo.color, "rojo");
+
+var sinVisita = JSON.parse(JSON.stringify(verdeAsset));
+sinVisita.uid = "sin-visita";
+sinVisita.vals.id = "VISITA";
+sinVisita.vals.refCat = "OTRA2";
+sinVisita.vals.direccion = "Otra dos";
+sinVisita.posesion.comprobado = false;
+assert.notStrictEqual(N.analyze(sinVisita, g).semaforo.color, "verde");
+
+var hsVerde = N.horizontes(verdeAsset, g, a.recomendado);
+assert.deepStrictEqual(hsVerde.map(function (h) { return h.meses; }), [6, 12, 18, 24, 36]);
+assert.strictEqual(hsVerde[0].escenario.salidaRealizada, false);
+assert.strictEqual(hsVerde[4].escenario.salidaRealizada, true);
+assert.ok(hsVerde[0].escenario.antes < 0);
+
+var rebaja = N.estresVenta(verdeAsset, g, a.recomendado);
+assert.deepStrictEqual(rebaja.map(function (x) { return x.factor; }), [1, 0.95, 0.9, 0.85, 0.8]);
+assert.ok(rebaja[4].escenario.ingreso < rebaja[0].escenario.ingreso);
+var gRetraso = N.defaults();
+gRetraso.estres.mesesRetraso = "12";
+var conRetraso = N.estresVenta(verdeAsset, gRetraso, a.recomendado);
+assert.strictEqual(conRetraso[0].escenario.meses, rebaja[0].escenario.meses + 12);
+
 console.log("fase1 ok", {
   verde: a.semaforo.color,
   max: Math.round(a.maximo),
